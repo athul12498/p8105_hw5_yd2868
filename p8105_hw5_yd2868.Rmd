@@ -1,0 +1,102 @@
+---
+title: "p8105_hw5_yd2868"
+output: github_document
+date: "2025-11-12"
+---
+load packs
+```{r }
+library(tidyverse)
+library(p8105.datasets)
+set.seed(1)
+```
+
+# Problem1
+
+write function
+```{r}
+
+birth = function(n){
+  
+  day = sample(1:365, size = n , replace = TRUE)
+  anyDuplicated(day) > 0
+  
+}
+```
+
+repeat 10000 time for each n
+```{r}
+  prob = tibble(
+    n = 2:50,
+    prob = map_dbl(n , \(num) mean(replicate(10000 , birth(num))))
+  )
+```
+
+draw the plot
+```{r}
+ggplot(prob , aes(x = n , y = prob)) +
+  geom_col() +
+  labs(
+    title = "Probability that at Least Two People Share a Birthday",
+    x = "Group Size (n)",
+    y = "Probability"
+  )
+```
+The result shows that as group size increases, the probability increases rapidly. At the size of 23, the probability is close to 50%; when the size is 50, the probability is over 95%.
+
+# Problem2
+write function to generate norm
+```{r}
+rnorm1 = function(m){
+  
+  rnorm(30 , m , 5)
+  
+}
+```
+
+generate norm of different μ , and find the propotion of reject H0
+```{r}
+test = tibble(
+  m = c(1:6),
+  results = map(c(1:6), \(m) replicate(5000 , broom::tidy(t.test(rnorm1(m))) , simplify = FALSE)|> bind_rows())
+)
+```
+
+make plots
+```{r}
+prop = unnest(test , cols = results)|>
+  group_by(m)|>
+  summarise(proportion = mean(p.value <= 0.05), .groups = "drop")
+  
+ggplot(prop , aes(x = m , y = proportion)) +
+  geom_col() +
+  labs(
+    title = "Proportion of Times the Null was Rejected ",
+    x = "True μ",
+    y = "Power"
+  )
+```
+The results shows that power increases monotonically with the true mean μ. For small effect sizes (μ ≈ 1), the test often fails to reject H₀, but when μ ≥ 2, most simulations reject H₀, and the power approaches 1.
+```{r}
+m_hat = unnest(test , cols = results)|>
+  group_by(m)|>
+  summarise(mu = mean(estimate), .groups = "drop")|>
+    mutate(type = "All samples")
+
+m_hat_r = unnest(test , cols = results)|>
+  filter(p.value <= 0.05)|>
+  group_by(m)|>
+  summarise(mu = mean(estimate), .groups = "drop")|>
+  mutate(type = "Rejected H0 only")
+
+df_plot <- bind_rows(m_hat, m_hat_r)
+
+ggplot(df_plot, aes(x = m, y = mu, color = type)) +
+  geom_line(linewidth = 1.2) +
+  labs(
+    title = "Average μ̂ vs True μ (all samples vs only rejected)",
+    x = "True μ",
+    y = "Average μ"
+  )
+
+```
+The plot shows that the overall average estimated μ is close to the true μ. But in those who reject H0, the estimated μ is larger, and they get closer as the true μ increases.
