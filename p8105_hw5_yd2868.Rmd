@@ -7,6 +7,7 @@ load packs
 ```{r }
 library(tidyverse)
 library(p8105.datasets)
+library(forcats)
 set.seed(1)
 ```
 
@@ -56,8 +57,8 @@ rnorm1 = function(m){
 generate norm of different μ , and find the propotion of reject H0
 ```{r}
 test = tibble(
-  m = c(1:6),
-  results = map(c(1:6), \(m) replicate(5000 , broom::tidy(t.test(rnorm1(m))) , simplify = FALSE)|> bind_rows())
+  m = c(0:6),
+  results = map(c(0:6), \(m) replicate(5000 , broom::tidy(t.test(rnorm1(m))) , simplify = FALSE)|> bind_rows())
 )
 ```
 
@@ -102,3 +103,59 @@ ggplot(df_plot, aes(x = m, y = mu, color = type)) +
 The plot shows that the overall average estimated μ is close to the true μ. But in those who reject H0, the estimated μ is larger, and they get closer as the true μ increases.
 
 # Problem3
+import and clean the data
+```{r}
+disposition_df = read_csv(file = "./data-homicides-master/homicide-data.csv")|>
+  janitor::clean_names()|>
+  mutate(city_state = str_c(city, state, sep = ", "))|>
+  group_by(city_state)|>
+  summarise(number_unsolve = sum(disposition %in% c("Closed without arrest", "Open/No arrest")) ,
+            number_total = n())|>
+  filter(!city_state %in% "Tulsa, AL")
+
+```
+In the raw homicide dataset each row represents one homicide incident, and the dataset includes variables describing where and when the homicide occurred("reported_date" , "city" , "state" , "lat" , "lon"), demographic characteristics of the victim("victim_last", "victim_first" , "victim_race" , "victim_age" , "victim_sex"), and the police investigation status("disposition"). There is one city Tulsa, AL only has one case, it was droped when cleanning the data.
+
+run the test for Baltimore_MD
+```{r}
+Baltimore_MD = filter(disposition_df , city_state %in% "Baltimore, MD")
+Baltimore_test = prop.test(Baltimore_MD$number_unsolve , Baltimore_MD$number_total)|>
+  broom::tidy()|>
+  select(estimate , conf.low , conf.high)
+
+Baltimore_test
+```
+
+run the test for other
+```{r}
+prop_df =
+  disposition_df |>
+  mutate(
+    test = map2(number_unsolve, number_total,
+                \(x , y) broom::tidy(prop.test(x, y)))
+  ) |>
+  unnest(test)|>
+  select(city_state , estimate , conf.low , conf.high)|>
+  arrange(estimate)|>
+  mutate(city_state = fct_reorder(city_state, estimate))
+```
+
+make plot
+```{r}
+ggplot(prop_df, aes(x = city_state, y = estimate)) +
+  geom_point(size = 2) +
+  geom_errorbar(
+    aes(ymin = conf.low, ymax = conf.high),
+    width = 0.2
+  ) +
+  coord_flip() +
+  labs(
+    title = "Estimated Proportion of Unsolved Homicides by City",
+    x = "City",
+    y = "Estimated Unsolved Homicide Proportion"
+  ) +
+  theme_minimal()
+```
+
+
+
