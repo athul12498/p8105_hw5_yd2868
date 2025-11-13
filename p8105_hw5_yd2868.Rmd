@@ -100,3 +100,5 @@ ggplot(df_plot, aes(x = m, y = mu, color = type)) +
 
 ```
 The plot shows that the overall average estimated μ is close to the true μ. But in those who reject H0, the estimated μ is larger, and they get closer as the true μ increases.
+
+# Problem3
